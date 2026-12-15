@@ -365,7 +365,9 @@ BEGIN
       VAcceleratorSummaries,
       AcceleratorModels
     WHERE
-      AcceleratorModels.Date = (
+      AcceleratorModels.Model = VAcceleratorSummaries.Model
+      AND AcceleratorModels.Type = VAcceleratorSummaries.Type
+      AND AcceleratorModels.Date = (
         SELECT MAX(AcceleratorModels.Date)
         FROM
           AcceleratorModels
