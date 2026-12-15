@@ -40,7 +40,6 @@ class AcceleratorSummary(Record):
             "Type",
             "Model",
             "NumberOfRecords",
-            "PublisherDNID",
         ]
 
         # Fields which are required by the message format.

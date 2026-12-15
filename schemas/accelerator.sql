@@ -224,14 +224,14 @@ CREATE PROCEDURE ReplaceAcceleratorSummaryRecord(
   SiteName VARCHAR(255),
   count DECIMAL(10,3),
   cores INT,
-  activeDuration INT,
   availableDuration INT,
+  activeDuration INT,
   benchmarkType VARCHAR(50),
   benchmark DECIMAL,
   type VARCHAR(50),
   model VARCHAR(255),
   number INT,
-  publisherDNID INT
+  publisherDNID VARCHAR(255)
 )
 BEGIN
 REPLACE INTO AcceleratorSummaries(
