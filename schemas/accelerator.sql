@@ -25,19 +25,6 @@ END //
 DELIMITER ;
 
 
--- ------------------------------------------------------------------------------
--- SiteNameLookup (reverse lookup: id -> name)
-DROP FUNCTION IF EXISTS SiteNameLookup;
-DELIMITER //
-CREATE FUNCTION SiteNameLookup(lookup INTEGER) RETURNS VARCHAR(255) DETERMINISTIC
-BEGIN
-  DECLARE result VARCHAR(255);
-  SELECT name FROM Sites WHERE id = lookup INTO result;
-  RETURN result;
-END //
-DELIMITER ;
-
-
 -- -----------------------------------------------------------------------------
 -- DNs
 DROP TABLE IF EXISTS DNs;
@@ -306,23 +293,24 @@ CREATE TABLE AcceleratorModels (
 DROP TABLE IF EXISTS AcceleratorModelSummaries;
 CREATE TABLE AcceleratorModelSummaries (
     UpdateTime TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    SiteName VARCHAR(255) NOT NULL,
+    SiteID INT NOT NULL,
     FQAN VARCHAR(255) NOT NULL,
-    GlobalUserName VARCHAR(255),
+    GlobalUserNameID INT NOT NULL,
     Type VARCHAR(50) NOT NULL,
     Model VARCHAR(255) NOT NULL,
     Month INT NOT NULL,
     Year INT NOT NULL,
     Count DECIMAL(10,3) NOT NULL,
-    Cores INT,
+    Cores INT NOT NULL,
     AvailableDuration INT NOT NULL,
     ActiveDuration INT,
     AssociatedRecordType VARCHAR(50) NOT NULL,
-    BenchmarkType VARCHAR(50),
-    Benchmark DECIMAL(10,3),
+    BenchmarkType VARCHAR(50) NOT NULL,
+    Benchmark DECIMAL(10,3) NOT NULL,
     Category VARCHAR(255),
 
-    PRIMARY KEY (Month, Year, AssociatedRecordType, SiteName, Type, Model)
+    PRIMARY KEY (Month, Year, AssociatedRecordType, GlobalUserNameID, FQAN,
+                 SiteID, Count, Cores, BenchmarkType, Benchmark, Type, Model)
 );
 
 
@@ -354,13 +342,13 @@ DELIMITER //
 CREATE PROCEDURE GetModelSummaries()
 BEGIN
     REPLACE INTO AcceleratorModelSummaries (
-        SiteName, FQAN, GlobalUserName, Type, Model, Month, Year,
+        SiteID, FQAN, GlobalUserNameID, Type, Model, Month, Year,
         Count, Cores, AvailableDuration, ActiveDuration,
         AssociatedRecordType, BenchmarkType, Benchmark, Category)
     SELECT
-      VAcceleratorSummaries.SiteName,
-      AcceleratorRecords.FQAN,
-      VAcceleratorSummaries.GlobalUserName,
+      SiteLookup(VAcceleratorSummaries.SiteName),
+      VAcceleratorSummaries.FQAN,
+      DNLookup(VAcceleratorSummaries.GlobalUserName),
       VAcceleratorSummaries.Type,
       VAcceleratorSummaries.Model,
       VAcceleratorSummaries.Month,
@@ -374,15 +362,10 @@ BEGIN
       VAcceleratorSummaries.Benchmark,
       AcceleratorModels.Category
     FROM
-      AcceleratorRecords,
       VAcceleratorSummaries,
       AcceleratorModels
     WHERE
-      AcceleratorRecords.GlobalUserName = VAcceleratorSummaries.GlobalUserName
-      AND SiteNameLookup(AcceleratorRecords.SiteID) = VAcceleratorSummaries.SiteName
-      AND AcceleratorRecords.Type = VAcceleratorSummaries.Type
-      AND AcceleratorRecords.Model = VAcceleratorSummaries.Model
-      AND AcceleratorModels.Date = (
+      AcceleratorModels.Date = (
         SELECT MAX(AcceleratorModels.Date)
         FROM
           AcceleratorModels
@@ -394,7 +377,8 @@ BEGIN
     GROUP BY
       VAcceleratorSummaries.Model, VAcceleratorSummaries.Month,
       VAcceleratorSummaries.Year, VAcceleratorSummaries.AssociatedRecordType,
-      VAcceleratorSummaries.GlobalUserName, VAcceleratorSummaries.SiteName,
+      VAcceleratorSummaries.GlobalUserName, VAcceleratorSummaries.FQAN,
+      VAcceleratorSummaries.SiteName, VAcceleratorSummaries.Count,
       VAcceleratorSummaries.Cores, VAcceleratorSummaries.Type,
       VAcceleratorSummaries.Benchmark, VAcceleratorSummaries.BenchmarkType
     ORDER BY NULL;
