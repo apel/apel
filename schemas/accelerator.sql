@@ -207,7 +207,7 @@ BEGIN
           MeasurementMonth, MeasurementYear,
           AssociatedRecordType,
           GlobalUserName, SiteName,
-          Cores, Type, Model,
+          Count, Cores, Type, Model,
           Benchmark, BenchmarkType
       ORDER BY NULL;
 END //
