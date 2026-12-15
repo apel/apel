@@ -292,9 +292,9 @@ CREATE TABLE AcceleratorModels (
 );
 
 
--- This table exists to speed up queries within Grafana by storing the results of
--- the nested time-dependent subquery formerly stored directly within
--- VAcceleratorSummaries.
+-- This table stores the category each summary row had in its month, as
+-- resolved by the hourly event below. VAcceleratorSummaries resolves it
+-- directly.
 DROP TABLE IF EXISTS AcceleratorModelSummaries;
 CREATE TABLE AcceleratorModelSummaries (
     UpdateTime TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -452,4 +452,12 @@ DELIMITER ;
 -- This is where you get your data from in Grafana :>
 DROP VIEW IF EXISTS VAcceleratorSummaries;
 CREATE VIEW VAcceleratorSummaries AS
-SELECT * FROM AcceleratorModelSummaries;
+    SELECT s.*,
+           (SELECT m.Category
+              FROM AcceleratorModels m
+              WHERE m.Model = s.Model
+                AND m.Type = s.Type
+                AND m.Date <= STR_TO_DATE(CONCAT(s.Year,'-',s.Month,'-',1,' 00:00:00'),'%Y-%m-%d %T')
+              ORDER BY m.Date DESC
+              LIMIT 1) Category
+    FROM AcceleratorSummaries s;
