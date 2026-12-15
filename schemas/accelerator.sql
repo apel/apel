@@ -164,17 +164,18 @@ CREATE TABLE AcceleratorSummaries (
     FQAN VARCHAR(255) NOT NULL,
     SiteID INT NOT NULL,
     Count DECIMAL(10,3) NOT NULL,
-    Cores INT,
+    Cores INT NOT NULL,
     AvailableDuration INT NOT NULL,
     ActiveDuration INT,
-    BenchmarkType VARCHAR(50),
-    Benchmark DECIMAL(10,3),
+    BenchmarkType VARCHAR(50) NOT NULL,
+    Benchmark DECIMAL(10,3) NOT NULL,
     Type VARCHAR(50) NOT NULL,
     Model VARCHAR(255) NOT NULL,
     NumberOfRecords INT NOT NULL,
     PublisherDNID VARCHAR(255) NOT NULL,
 
-    PRIMARY KEY (Month, Year, AssociatedRecordType, SiteID, Type, Model)
+    PRIMARY KEY (Month, Year, AssociatedRecordType, GlobalUserNameID, FQAN,
+                 SiteID, Count, Cores, BenchmarkType, Benchmark, Type, Model)
 );
 
 
@@ -183,6 +184,8 @@ DELIMITER //
 CREATE PROCEDURE SummariseAccelerators()
 
 BEGIN
+    DELETE FROM AcceleratorSummaries WHERE PublisherDNID = 'summariser';
+
     REPLACE INTO AcceleratorSummaries(Month, Year, AssociatedRecordType,
         GlobalUserNameID, FQAN, SiteID,
         Count, Cores, AvailableDuration, ActiveDuration,
@@ -195,11 +198,11 @@ BEGIN
       FQAN,
       SiteID,
       Count,
-      Cores,
+      IFNULL(Cores, 0),
       SUM(AvailableDuration),
       SUM(ActiveDuration),
       BenchmarkType,
-      Benchmark,
+      IFNULL(Benchmark, 0),
       Type,
       Model,
       COUNT(*) as NumberOfRecords,
@@ -209,8 +212,8 @@ BEGIN
           MeasurementMonth, MeasurementYear,
           AssociatedRecordType,
           GlobalUserName, FQAN, SiteID,
-          Count, Cores, Type, Model,
-          Benchmark, BenchmarkType
+          Count, IFNULL(Cores, 0), Type, Model,
+          IFNULL(Benchmark, 0), BenchmarkType
       ORDER BY NULL;
 END //
 DELIMITER ;
@@ -263,11 +266,11 @@ VALUES(
   fqan,
   SiteLookup(SiteName),
   count,
-  cores,
+  IFNULL(cores, 0),
   activeDuration,
   availableDuration,
   benchmarkType,
-  benchmark,
+  IFNULL(benchmark, 0),
   type,
   model,
   number,
