@@ -95,7 +95,7 @@ CREATE PROCEDURE ReplaceAcceleratorRecord(
   activeDuration INT,
   availableDuration INT,
   benchmarkType VARCHAR(50),
-  benchmark DECIMAL,
+  benchmark DECIMAL(10,3),
   type VARCHAR(50),
   model VARCHAR(255),
   publisherDN VARCHAR(255)
@@ -220,7 +220,7 @@ CREATE PROCEDURE ReplaceAcceleratorSummaryRecord(
   availableDuration BIGINT,
   activeDuration BIGINT,
   benchmarkType VARCHAR(50),
-  benchmark DECIMAL,
+  benchmark DECIMAL(10,3),
   type VARCHAR(50),
   model VARCHAR(255),
   number INT,
