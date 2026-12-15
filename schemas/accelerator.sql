@@ -372,7 +372,7 @@ BEGIN
         FROM
           AcceleratorModels
         WHERE
-          AcceleratorModels.Date <= str_to_date(CONCAT_WS('-', VAcceleratorSummaries.Year, LPAD(VAcceleratorSummaries.Month, 2, 0)), '%Y-%m-01 00:00:00')
+          AcceleratorModels.Date <= STR_TO_DATE(CONCAT(VAcceleratorSummaries.Year,'-',VAcceleratorSummaries.Month,'-',1,' 00:00:00'),'%Y-%m-%d %T')
           AND AcceleratorModels.Model = VAcceleratorSummaries.Model
           AND AcceleratorModels.Type = VAcceleratorSummaries.Type
         )
@@ -382,7 +382,8 @@ BEGIN
       VAcceleratorSummaries.GlobalUserName, VAcceleratorSummaries.FQAN,
       VAcceleratorSummaries.SiteName, VAcceleratorSummaries.Count,
       VAcceleratorSummaries.Cores, VAcceleratorSummaries.Type,
-      VAcceleratorSummaries.Benchmark, VAcceleratorSummaries.BenchmarkType
+      VAcceleratorSummaries.Benchmark, VAcceleratorSummaries.BenchmarkType,
+      AcceleratorModels.Category
     ORDER BY NULL;
 END
 //
