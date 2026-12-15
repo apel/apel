@@ -68,7 +68,8 @@ class AcceleratorSummary(Record):
             "Benchmark",
         ]
 
-        self._ignored_fields = ["CloudType", "CloudComputeService", "UpdateTime"]
+        self._ignored_fields = ["CloudType", "CloudComputeService", "UpdateTime",
+                                "Category"]
 
         # This list specifies the output ordering for printed records
         self._msg_fields = self._db_fields

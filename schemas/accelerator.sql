@@ -160,8 +160,8 @@ CREATE TABLE AcceleratorSummaries (
     Month INT NOT NULL,
     Year INT NOT NULL,
     AssociatedRecordType VARCHAR(50) NOT NULL,
-    GlobalUserName VARCHAR(255),
-    SiteName VARCHAR(255) NOT NULL,
+    GlobalUserNameID INT NOT NULL,
+    SiteID INT NOT NULL,
     Count DECIMAL(10,3) NOT NULL,
     Cores INT,
     AvailableDuration INT NOT NULL,
@@ -173,7 +173,7 @@ CREATE TABLE AcceleratorSummaries (
     NumberOfRecords INT NOT NULL,
     PublisherDNID VARCHAR(255) NOT NULL,
 
-    PRIMARY KEY (Month, Year, AssociatedRecordType, SiteName, Type, Model)
+    PRIMARY KEY (Month, Year, AssociatedRecordType, SiteID, Type, Model)
 );
 
 
@@ -183,15 +183,15 @@ CREATE PROCEDURE SummariseAccelerators()
 
 BEGIN
     REPLACE INTO AcceleratorSummaries(Month, Year, AssociatedRecordType,
-        GlobalUserName, SiteName,
+        GlobalUserNameID, SiteID,
         Count, Cores, AvailableDuration, ActiveDuration,
         BenchmarkType, Benchmark, Type, Model, NumberOfRecords, PublisherDNID)
     SELECT
       MeasurementMonth,
       MeasurementYear,
       AssociatedRecordType,
-      GlobalUserName,
-      SiteNameLookup(SiteID) as SiteName,
+      DNLookup(GlobalUserName),
+      SiteID,
       Count,
       Cores,
       SUM(AvailableDuration),
@@ -206,7 +206,7 @@ BEGIN
       GROUP BY
           MeasurementMonth, MeasurementYear,
           AssociatedRecordType,
-          GlobalUserName, SiteName,
+          GlobalUserName, SiteID,
           Count, Cores, Type, Model,
           Benchmark, BenchmarkType
       ORDER BY NULL;
@@ -238,8 +238,8 @@ REPLACE INTO AcceleratorSummaries(
   Month,
   Year,
   AssociatedRecordType,
-  GlobalUserName,
-  SiteName,
+  GlobalUserNameID,
+  SiteID,
   Count,
   Cores,
   ActiveDuration,
@@ -255,8 +255,8 @@ VALUES(
   Month,
   Year,
   associatedRecordType,
-  globalUserName,
-  SiteName,
+  DNLookup(globalUserName),
+  SiteLookup(SiteName),
   count,
   cores,
   activeDuration,
@@ -350,45 +350,45 @@ BEGIN
         Count, Cores, AvailableDuration, ActiveDuration,
         AssociatedRecordType, BenchmarkType, Benchmark, Category)
     SELECT
-      AcceleratorSummaries.SiteName,
+      VAcceleratorSummaries.SiteName,
       AcceleratorRecords.FQAN,
-      AcceleratorSummaries.GlobalUserName,
-      AcceleratorSummaries.Type,
-      AcceleratorSummaries.Model,
-      AcceleratorSummaries.Month,
-      AcceleratorSummaries.Year,
-      AcceleratorSummaries.Count,
-      AcceleratorSummaries.Cores,
-      AcceleratorSummaries.AvailableDuration,
-      AcceleratorSummaries.ActiveDuration,
-      AcceleratorSummaries.AssociatedRecordType,
-      AcceleratorSummaries.BenchmarkType,
-      AcceleratorSummaries.Benchmark,
+      VAcceleratorSummaries.GlobalUserName,
+      VAcceleratorSummaries.Type,
+      VAcceleratorSummaries.Model,
+      VAcceleratorSummaries.Month,
+      VAcceleratorSummaries.Year,
+      VAcceleratorSummaries.Count,
+      VAcceleratorSummaries.Cores,
+      VAcceleratorSummaries.AvailableDuration,
+      VAcceleratorSummaries.ActiveDuration,
+      VAcceleratorSummaries.AssociatedRecordType,
+      VAcceleratorSummaries.BenchmarkType,
+      VAcceleratorSummaries.Benchmark,
       AcceleratorModels.Category
     FROM
       AcceleratorRecords,
-      AcceleratorSummaries,
+      VAcceleratorSummaries,
       AcceleratorModels
     WHERE
-      AcceleratorRecords.GlobalUserName = AcceleratorSummaries.GlobalUserName
-      AND SiteNameLookup(AcceleratorRecords.SiteID) = AcceleratorSummaries.SiteName
-      AND AcceleratorRecords.Type = AcceleratorSummaries.Type
-      AND AcceleratorRecords.Model = AcceleratorSummaries.Model
+      AcceleratorRecords.GlobalUserName = VAcceleratorSummaries.GlobalUserName
+      AND SiteNameLookup(AcceleratorRecords.SiteID) = VAcceleratorSummaries.SiteName
+      AND AcceleratorRecords.Type = VAcceleratorSummaries.Type
+      AND AcceleratorRecords.Model = VAcceleratorSummaries.Model
       AND AcceleratorModels.Date = (
         SELECT MAX(AcceleratorModels.Date)
         FROM
           AcceleratorModels
         WHERE
-          AcceleratorModels.Date <= str_to_date(CONCAT_WS('-', AcceleratorSummaries.Year, LPAD(AcceleratorSummaries.Month, 2, 0)), '%Y-%m-01 00:00:00')
-          AND AcceleratorModels.Model = AcceleratorSummaries.Model
-          AND AcceleratorModels.Type = AcceleratorSummaries.Type
+          AcceleratorModels.Date <= str_to_date(CONCAT_WS('-', VAcceleratorSummaries.Year, LPAD(VAcceleratorSummaries.Month, 2, 0)), '%Y-%m-01 00:00:00')
+          AND AcceleratorModels.Model = VAcceleratorSummaries.Model
+          AND AcceleratorModels.Type = VAcceleratorSummaries.Type
         )
     GROUP BY
-      AcceleratorSummaries.Model, AcceleratorSummaries.Month,
-      AcceleratorSummaries.Year, AcceleratorSummaries.AssociatedRecordType,
-      AcceleratorSummaries.GlobalUserName, AcceleratorSummaries.SiteName,
-      AcceleratorSummaries.Cores, AcceleratorSummaries.Type,
-      AcceleratorSummaries.Benchmark, AcceleratorSummaries.BenchmarkType
+      VAcceleratorSummaries.Model, VAcceleratorSummaries.Month,
+      VAcceleratorSummaries.Year, VAcceleratorSummaries.AssociatedRecordType,
+      VAcceleratorSummaries.GlobalUserName, VAcceleratorSummaries.SiteName,
+      VAcceleratorSummaries.Cores, VAcceleratorSummaries.Type,
+      VAcceleratorSummaries.Benchmark, VAcceleratorSummaries.BenchmarkType
     ORDER BY NULL;
 END
 //
@@ -452,12 +452,16 @@ DELIMITER ;
 -- This is where you get your data from in Grafana :>
 DROP VIEW IF EXISTS VAcceleratorSummaries;
 CREATE VIEW VAcceleratorSummaries AS
-    SELECT s.*,
+    SELECT UpdateTime, Month, Year, AssociatedRecordType, userdn.name GlobalUserName,
+           site.name SiteName, Count, Cores, AvailableDuration, ActiveDuration,
+           BenchmarkType, Benchmark, Type, Model, NumberOfRecords,
            (SELECT m.Category
               FROM AcceleratorModels m
-              WHERE m.Model = s.Model
-                AND m.Type = s.Type
-                AND m.Date <= STR_TO_DATE(CONCAT(s.Year,'-',s.Month,'-',1,' 00:00:00'),'%Y-%m-%d %T')
+              WHERE m.Model = AcceleratorSummaries.Model
+                AND m.Type = AcceleratorSummaries.Type
+                AND m.Date <= STR_TO_DATE(CONCAT(Year,'-',Month,'-',1,' 00:00:00'),'%Y-%m-%d %T')
               ORDER BY m.Date DESC
               LIMIT 1) Category
-    FROM AcceleratorSummaries s;
+    FROM AcceleratorSummaries, Sites site, DNs userdn WHERE
+        SiteID = site.id
+        AND GlobalUserNameID = userdn.id;

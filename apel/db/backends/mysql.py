@@ -62,7 +62,7 @@ class ApelMysqlDb:
                     SummaryRecord : 'VSummaries',
                     SummaryRecord04: 'VSummaries',
                     StorageRecord: 'VStarRecords',
-                    AcceleratorSummary: 'AcceleratorSummaries',
+                    AcceleratorSummary: 'VAcceleratorSummaries',
                     }
 
     # These simply need to have the same number of arguments as the stored procedures defined in the database schemas.
