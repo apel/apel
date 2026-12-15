@@ -161,6 +161,7 @@ CREATE TABLE AcceleratorSummaries (
     Year INT NOT NULL,
     AssociatedRecordType VARCHAR(50) NOT NULL,
     GlobalUserNameID INT NOT NULL,
+    FQAN VARCHAR(255) NOT NULL,
     SiteID INT NOT NULL,
     Count DECIMAL(10,3) NOT NULL,
     Cores INT,
@@ -183,7 +184,7 @@ CREATE PROCEDURE SummariseAccelerators()
 
 BEGIN
     REPLACE INTO AcceleratorSummaries(Month, Year, AssociatedRecordType,
-        GlobalUserNameID, SiteID,
+        GlobalUserNameID, FQAN, SiteID,
         Count, Cores, AvailableDuration, ActiveDuration,
         BenchmarkType, Benchmark, Type, Model, NumberOfRecords, PublisherDNID)
     SELECT
@@ -191,6 +192,7 @@ BEGIN
       MeasurementYear,
       AssociatedRecordType,
       DNLookup(GlobalUserName),
+      FQAN,
       SiteID,
       Count,
       Cores,
@@ -206,7 +208,7 @@ BEGIN
       GROUP BY
           MeasurementMonth, MeasurementYear,
           AssociatedRecordType,
-          GlobalUserName, SiteID,
+          GlobalUserName, FQAN, SiteID,
           Count, Cores, Type, Model,
           Benchmark, BenchmarkType
       ORDER BY NULL;
@@ -221,6 +223,7 @@ CREATE PROCEDURE ReplaceAcceleratorSummaryRecord(
   Year INT,
   associatedRecordType VARCHAR(50),
   globalUserName VARCHAR(255),
+  fqan VARCHAR(255),
   SiteName VARCHAR(255),
   count DECIMAL(10,3),
   cores INT,
@@ -239,6 +242,7 @@ REPLACE INTO AcceleratorSummaries(
   Year,
   AssociatedRecordType,
   GlobalUserNameID,
+  FQAN,
   SiteID,
   Count,
   Cores,
@@ -256,6 +260,7 @@ VALUES(
   Year,
   associatedRecordType,
   DNLookup(globalUserName),
+  fqan,
   SiteLookup(SiteName),
   count,
   cores,
@@ -452,7 +457,7 @@ DELIMITER ;
 -- This is where you get your data from in Grafana :>
 DROP VIEW IF EXISTS VAcceleratorSummaries;
 CREATE VIEW VAcceleratorSummaries AS
-    SELECT UpdateTime, Month, Year, AssociatedRecordType, userdn.name GlobalUserName,
+    SELECT UpdateTime, Month, Year, AssociatedRecordType, userdn.name GlobalUserName, FQAN,
            site.name SiteName, Count, Cores, AvailableDuration, ActiveDuration,
            BenchmarkType, Benchmark, Type, Model, NumberOfRecords,
            (SELECT m.Category

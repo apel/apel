@@ -30,6 +30,7 @@ class AcceleratorSummary(Record):
             "Year",
             "AssociatedRecordType",
             "GlobalUserName",
+            "FQAN",
             "SiteName",
             "Count",
             "Cores",
