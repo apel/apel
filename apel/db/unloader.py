@@ -59,7 +59,7 @@ class DbUnloader:
                     'VCloudSummaries': CloudSummaryRecord,
                     'VStarRecords': StorageRecord,
                     'AcceleratorRecords': AcceleratorRecord,
-                    'AcceleratorSummaries': AcceleratorSummary,
+                    'VAcceleratorSummaries': AcceleratorSummary,
                     }
 
     DICT_RECORD_TYPES = {'VJobRecords': JobRecord04,

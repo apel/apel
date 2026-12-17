@@ -25,19 +25,6 @@ END //
 DELIMITER ;
 
 
--- ------------------------------------------------------------------------------
--- SiteNameLookup (reverse lookup: id -> name)
-DROP FUNCTION IF EXISTS SiteNameLookup;
-DELIMITER //
-CREATE FUNCTION SiteNameLookup(lookup INTEGER) RETURNS VARCHAR(255) DETERMINISTIC
-BEGIN
-  DECLARE result VARCHAR(255);
-  SELECT name FROM Sites WHERE id = lookup INTO result;
-  RETURN result;
-END //
-DELIMITER ;
-
-
 -- -----------------------------------------------------------------------------
 -- DNs
 DROP TABLE IF EXISTS DNs;
@@ -80,7 +67,7 @@ CREATE TABLE AcceleratorRecords (
   Cores INT,
   ActiveDuration INT,
   AvailableDuration INT,
-  BenchmarkType VARCHAR(255),
+  BenchmarkType VARCHAR(50),
   Benchmark DECIMAL(10,3),
   Type VARCHAR(50) NOT NULL,
   Model VARCHAR(255) NOT NULL,
@@ -107,8 +94,8 @@ CREATE PROCEDURE ReplaceAcceleratorRecord(
   cores INT,
   activeDuration INT,
   availableDuration INT,
-  benchmarkType VARCHAR(255),
-  benchmark DECIMAL,
+  benchmarkType VARCHAR(50),
+  benchmark DECIMAL(10,3),
   type VARCHAR(50),
   model VARCHAR(255),
   publisherDN VARCHAR(255)
@@ -160,20 +147,22 @@ CREATE TABLE AcceleratorSummaries (
     Month INT NOT NULL,
     Year INT NOT NULL,
     AssociatedRecordType VARCHAR(50) NOT NULL,
-    GlobalUserName VARCHAR(255),
-    SiteName VARCHAR(255) NOT NULL,
+    GlobalUserNameID INT NOT NULL,
+    FQAN VARCHAR(255) NOT NULL,
+    SiteID INT NOT NULL,
     Count DECIMAL(10,3) NOT NULL,
-    Cores INT,
-    AvailableDuration INT NOT NULL,
-    ActiveDuration INT,
-    BenchmarkType VARCHAR(255),
-    Benchmark DECIMAL(10,3),
+    Cores INT NOT NULL,
+    AvailableDuration BIGINT NOT NULL,
+    ActiveDuration BIGINT,
+    BenchmarkType VARCHAR(50) NOT NULL,
+    Benchmark DECIMAL(10,3) NOT NULL,
     Type VARCHAR(50) NOT NULL,
     Model VARCHAR(255) NOT NULL,
     NumberOfRecords INT NOT NULL,
     PublisherDNID VARCHAR(255) NOT NULL,
 
-    PRIMARY KEY (Month, Year, AssociatedRecordType, SiteName, Type, Model)
+    PRIMARY KEY (Month, Year, AssociatedRecordType, GlobalUserNameID, FQAN,
+                 SiteID, Count, Cores, BenchmarkType, Benchmark, Type, Model)
 );
 
 
@@ -182,22 +171,25 @@ DELIMITER //
 CREATE PROCEDURE SummariseAccelerators()
 
 BEGIN
+    DELETE FROM AcceleratorSummaries WHERE PublisherDNID = 'summariser';
+
     REPLACE INTO AcceleratorSummaries(Month, Year, AssociatedRecordType,
-        GlobalUserName, SiteName,
+        GlobalUserNameID, FQAN, SiteID,
         Count, Cores, AvailableDuration, ActiveDuration,
         BenchmarkType, Benchmark, Type, Model, NumberOfRecords, PublisherDNID)
     SELECT
       MeasurementMonth,
       MeasurementYear,
       AssociatedRecordType,
-      GlobalUserName,
-      SiteNameLookup(SiteID) as SiteName,
+      DNLookup(GlobalUserName),
+      FQAN,
+      SiteID,
       Count,
-      Cores,
+      IFNULL(Cores, 0),
       SUM(AvailableDuration),
       SUM(ActiveDuration),
       BenchmarkType,
-      Benchmark,
+      IFNULL(Benchmark, 0),
       Type,
       Model,
       COUNT(*) as NumberOfRecords,
@@ -206,9 +198,9 @@ BEGIN
       GROUP BY
           MeasurementMonth, MeasurementYear,
           AssociatedRecordType,
-          GlobalUserName, SiteName,
-          Cores, Type, Model,
-          Benchmark, BenchmarkType
+          GlobalUserName, FQAN, SiteID,
+          Count, IFNULL(Cores, 0), Type, Model,
+          IFNULL(Benchmark, 0), BenchmarkType
       ORDER BY NULL;
 END //
 DELIMITER ;
@@ -221,25 +213,27 @@ CREATE PROCEDURE ReplaceAcceleratorSummaryRecord(
   Year INT,
   associatedRecordType VARCHAR(50),
   globalUserName VARCHAR(255),
+  fqan VARCHAR(255),
   SiteName VARCHAR(255),
   count DECIMAL(10,3),
   cores INT,
-  activeDuration INT,
-  availableDuration INT,
-  benchmarkType VARCHAR(255),
-  benchmark DECIMAL,
+  availableDuration BIGINT,
+  activeDuration BIGINT,
+  benchmarkType VARCHAR(50),
+  benchmark DECIMAL(10,3),
   type VARCHAR(50),
   model VARCHAR(255),
   number INT,
-  publisherDNID INT
+  publisherDNID VARCHAR(255)
 )
 BEGIN
 REPLACE INTO AcceleratorSummaries(
   Month,
   Year,
   AssociatedRecordType,
-  GlobalUserName,
-  SiteName,
+  GlobalUserNameID,
+  FQAN,
+  SiteID,
   Count,
   Cores,
   ActiveDuration,
@@ -255,14 +249,15 @@ VALUES(
   Month,
   Year,
   associatedRecordType,
-  globalUserName,
-  SiteName,
+  DNLookup(globalUserName),
+  fqan,
+  SiteLookup(SiteName),
   count,
-  cores,
+  IFNULL(cores, 0),
   activeDuration,
   availableDuration,
   benchmarkType,
-  benchmark,
+  IFNULL(benchmark, 0),
   type,
   model,
   number,
@@ -292,29 +287,30 @@ CREATE TABLE AcceleratorModels (
 );
 
 
--- This table exists to speed up queries within Grafana by storing the results of
--- the nested time-dependent subquery formerly stored directly within
--- VAcceleratorSummaries.
+-- This table stores the category each summary row had in its month, as
+-- resolved by the hourly event below. VAcceleratorSummaries resolves it
+-- directly.
 DROP TABLE IF EXISTS AcceleratorModelSummaries;
 CREATE TABLE AcceleratorModelSummaries (
     UpdateTime TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    SiteName VARCHAR(255) NOT NULL,
+    SiteID INT NOT NULL,
     FQAN VARCHAR(255) NOT NULL,
-    GlobalUserName VARCHAR(255),
+    GlobalUserNameID INT NOT NULL,
     Type VARCHAR(50) NOT NULL,
     Model VARCHAR(255) NOT NULL,
     Month INT NOT NULL,
     Year INT NOT NULL,
     Count DECIMAL(10,3) NOT NULL,
-    Cores INT,
-    AvailableDuration INT NOT NULL,
-    ActiveDuration INT,
+    Cores INT NOT NULL,
+    AvailableDuration BIGINT NOT NULL,
+    ActiveDuration BIGINT,
     AssociatedRecordType VARCHAR(50) NOT NULL,
-    BenchmarkType VARCHAR(255),
-    Benchmark DECIMAL(10,3),
+    BenchmarkType VARCHAR(50) NOT NULL,
+    Benchmark DECIMAL(10,3) NOT NULL,
     Category VARCHAR(255),
 
-    PRIMARY KEY (Month, Year, AssociatedRecordType, SiteName, Type, Model)
+    PRIMARY KEY (Month, Year, AssociatedRecordType, GlobalUserNameID, FQAN,
+                 SiteID, Count, Cores, BenchmarkType, Benchmark, Type, Model)
 );
 
 
@@ -346,49 +342,48 @@ DELIMITER //
 CREATE PROCEDURE GetModelSummaries()
 BEGIN
     REPLACE INTO AcceleratorModelSummaries (
-        SiteName, FQAN, GlobalUserName, Type, Model, Month, Year,
+        SiteID, FQAN, GlobalUserNameID, Type, Model, Month, Year,
         Count, Cores, AvailableDuration, ActiveDuration,
         AssociatedRecordType, BenchmarkType, Benchmark, Category)
     SELECT
-      AcceleratorSummaries.SiteName,
-      AcceleratorRecords.FQAN,
-      AcceleratorSummaries.GlobalUserName,
-      AcceleratorSummaries.Type,
-      AcceleratorSummaries.Model,
-      AcceleratorSummaries.Month,
-      AcceleratorSummaries.Year,
-      AcceleratorSummaries.Count,
-      AcceleratorSummaries.Cores,
-      AcceleratorSummaries.AvailableDuration,
-      AcceleratorSummaries.ActiveDuration,
-      AcceleratorSummaries.AssociatedRecordType,
-      AcceleratorSummaries.BenchmarkType,
-      AcceleratorSummaries.Benchmark,
+      SiteLookup(VAcceleratorSummaries.SiteName),
+      VAcceleratorSummaries.FQAN,
+      DNLookup(VAcceleratorSummaries.GlobalUserName),
+      VAcceleratorSummaries.Type,
+      VAcceleratorSummaries.Model,
+      VAcceleratorSummaries.Month,
+      VAcceleratorSummaries.Year,
+      VAcceleratorSummaries.Count,
+      VAcceleratorSummaries.Cores,
+      VAcceleratorSummaries.AvailableDuration,
+      VAcceleratorSummaries.ActiveDuration,
+      VAcceleratorSummaries.AssociatedRecordType,
+      VAcceleratorSummaries.BenchmarkType,
+      VAcceleratorSummaries.Benchmark,
       AcceleratorModels.Category
     FROM
-      AcceleratorRecords,
-      AcceleratorSummaries,
+      VAcceleratorSummaries,
       AcceleratorModels
     WHERE
-      AcceleratorRecords.GlobalUserName = AcceleratorSummaries.GlobalUserName
-      AND SiteNameLookup(AcceleratorRecords.SiteID) = AcceleratorSummaries.SiteName
-      AND AcceleratorRecords.Type = AcceleratorSummaries.Type
-      AND AcceleratorRecords.Model = AcceleratorSummaries.Model
+      AcceleratorModels.Model = VAcceleratorSummaries.Model
+      AND AcceleratorModels.Type = VAcceleratorSummaries.Type
       AND AcceleratorModels.Date = (
         SELECT MAX(AcceleratorModels.Date)
         FROM
           AcceleratorModels
         WHERE
-          AcceleratorModels.Date <= str_to_date(CONCAT_WS('-', AcceleratorSummaries.Year, LPAD(AcceleratorSummaries.Month, 2, 0)), '%Y-%m-01 00:00:00')
-          AND AcceleratorModels.Model = AcceleratorSummaries.Model
-          AND AcceleratorModels.Type = AcceleratorSummaries.Type
+          AcceleratorModels.Date <= STR_TO_DATE(CONCAT(VAcceleratorSummaries.Year,'-',VAcceleratorSummaries.Month,'-',1,' 00:00:00'),'%Y-%m-%d %T')
+          AND AcceleratorModels.Model = VAcceleratorSummaries.Model
+          AND AcceleratorModels.Type = VAcceleratorSummaries.Type
         )
     GROUP BY
-      AcceleratorSummaries.Model, AcceleratorSummaries.Month,
-      AcceleratorSummaries.Year, AcceleratorSummaries.AssociatedRecordType,
-      AcceleratorSummaries.GlobalUserName, AcceleratorSummaries.SiteName,
-      AcceleratorSummaries.Cores, AcceleratorSummaries.Type,
-      AcceleratorSummaries.Benchmark, AcceleratorSummaries.BenchmarkType
+      VAcceleratorSummaries.Model, VAcceleratorSummaries.Month,
+      VAcceleratorSummaries.Year, VAcceleratorSummaries.AssociatedRecordType,
+      VAcceleratorSummaries.GlobalUserName, VAcceleratorSummaries.FQAN,
+      VAcceleratorSummaries.SiteName, VAcceleratorSummaries.Count,
+      VAcceleratorSummaries.Cores, VAcceleratorSummaries.Type,
+      VAcceleratorSummaries.Benchmark, VAcceleratorSummaries.BenchmarkType,
+      AcceleratorModels.Category
     ORDER BY NULL;
 END
 //
@@ -452,4 +447,16 @@ DELIMITER ;
 -- This is where you get your data from in Grafana :>
 DROP VIEW IF EXISTS VAcceleratorSummaries;
 CREATE VIEW VAcceleratorSummaries AS
-SELECT * FROM AcceleratorModelSummaries;
+    SELECT UpdateTime, Month, Year, AssociatedRecordType, userdn.name GlobalUserName, FQAN,
+           site.name SiteName, Count, Cores, AvailableDuration, ActiveDuration,
+           BenchmarkType, Benchmark, Type, Model, NumberOfRecords,
+           (SELECT m.Category
+              FROM AcceleratorModels m
+              WHERE m.Model = AcceleratorSummaries.Model
+                AND m.Type = AcceleratorSummaries.Type
+                AND m.Date <= STR_TO_DATE(CONCAT(Year,'-',Month,'-',1,' 00:00:00'),'%Y-%m-%d %T')
+              ORDER BY m.Date DESC
+              LIMIT 1) Category
+    FROM AcceleratorSummaries, Sites site, DNs userdn WHERE
+        SiteID = site.id
+        AND GlobalUserNameID = userdn.id;

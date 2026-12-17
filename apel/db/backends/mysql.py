@@ -62,7 +62,7 @@ class ApelMysqlDb:
                     SummaryRecord : 'VSummaries',
                     SummaryRecord04: 'VSummaries',
                     StorageRecord: 'VStarRecords',
-                    AcceleratorSummary: 'AcceleratorSummaries',
+                    AcceleratorSummary: 'VAcceleratorSummaries',
                     }
 
     # These simply need to have the same number of arguments as the stored procedures defined in the database schemas.
@@ -86,7 +86,7 @@ class ApelMysqlDb:
               StorageRecord: "CALL ReplaceStarRecord(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
               GroupAttributeRecord: "CALL ReplaceGroupAttribute(%s, %s, %s)",
               AcceleratorRecord: "CALL ReplaceAcceleratorRecord(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-              AcceleratorSummary: "CALL ReplaceAcceleratorSummaryRecord(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+              AcceleratorSummary: "CALL ReplaceAcceleratorSummaryRecord(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
               }
 
     def __init__(self, host, port, username, pwd, db):

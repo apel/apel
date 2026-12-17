@@ -30,6 +30,7 @@ class AcceleratorSummary(Record):
             "Year",
             "AssociatedRecordType",
             "GlobalUserName",
+            "FQAN",
             "SiteName",
             "Count",
             "Cores",
@@ -40,7 +41,6 @@ class AcceleratorSummary(Record):
             "Type",
             "Model",
             "NumberOfRecords",
-            "PublisherDNID",
         ]
 
         # Fields which are required by the message format.
@@ -68,7 +68,8 @@ class AcceleratorSummary(Record):
             "Benchmark",
         ]
 
-        self._ignored_fields = ["CloudType", "CloudComputeService", "UpdateTime"]
+        self._ignored_fields = ["CloudType", "CloudComputeService", "UpdateTime",
+                                "Category"]
 
         # This list specifies the output ordering for printed records
         self._msg_fields = self._db_fields
